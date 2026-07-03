@@ -1219,8 +1219,10 @@ onUnmounted(() => {
               </span>
             </p>
             <span class="pos-num">{{ currentPositionIdx + 1 }} / {{ positionsCount }}</span>
-            <p class="vol-num">{{ totalVolumeForLane.toFixed(0) }}</p>
-            <p class="vol-unit">kg total</p>
+            <p class="vol">
+              <span class="vol-num">{{ totalVolumeForLane.toFixed(0) }}</span>
+              <span class="vol-unit">kg total</span>
+            </p>
           </div>
           <button class="ico-btn" :disabled="!hasNextPosition" @click="nextPosition">›</button>
         </header>
@@ -1941,12 +1943,14 @@ onUnmounted(() => {
 }
 .ex-target { margin-left: 4px; }
 .ex-vol { text-align: right; }
+/* 數字 + 單位包成一個 flex 項目，pos-label 換行時兩者永遠不會被拆開 */
+.vol { display: flex; align-items: baseline; gap: 5px; margin: 0; }
 .vol-num {
   font-size: 26px; font-weight: 600; line-height: 1;
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  color: var(--tx-1); margin: 0;
+  color: var(--tx-1);
 }
-.vol-unit { font-size: 10px; color: var(--tx-3); margin-top: 4px; letter-spacing: .14em; }
+.vol-unit { font-size: 10px; color: var(--tx-3); letter-spacing: .14em; }
 
 /* 已紀錄 sets list — 數字放大讓使用者一眼就看到組數 */
 .set-list {
@@ -2611,13 +2615,13 @@ onUnmounted(() => {
   .log-page {
     max-width: 540px;
     align-self: center;
-    gap: 10px;
+    gap: 8px;
     height: calc(100dvh - 130px);
     min-height: 0;
   }
-  .log-body { flex: 1; min-height: 0; gap: 10px; }
-  .log-left { flex: 1; min-height: 0; overflow-y: auto; gap: 10px; }
-  .log-right { flex: 0 0 auto; gap: 10px; }
+  .log-body { flex: 1; min-height: 0; gap: 8px; }
+  .log-left { flex: 1; min-height: 0; overflow-y: auto; }
+  .log-right { flex: 0 0 auto; gap: 8px; }
 
   /* 外層 gap 收緊 */
   .fit { gap: 10px; }
@@ -2626,56 +2630,56 @@ onUnmounted(() => {
   .tab { padding: 7px 12px; font-size: 11.5px; gap: 6px; }
   .tab-glyph { font-size: 13px; }
 
-  /* POSITION nav — 切換上下組的箭頭與資訊字放大（有空間，允許換行） */
-  .pos-nav { padding: 10px 10px; gap: 10px; grid-template-columns: 44px 1fr 44px; }
-  .ico-btn { width: 44px; height: 44px; font-size: 24px; }
-  .pos-label { flex-wrap: wrap; row-gap: 3px; }
-  .pos-num { font-size: 17px; }
-  .ex-sub { font-size: 15px; color: var(--tx-2); }
-  .ex-target { font-size: 14px; }
-  .vol-num { font-size: 30px; }
-  .vol-unit { font-size: 13px; color: var(--tx-2); }
+  /* POSITION nav — 資訊排成一行不換行擠壓，箭頭維持好按的尺寸 */
+  .pos-nav { padding: 7px 8px; gap: 8px; grid-template-columns: 44px 1fr 44px; }
+  .ico-btn { width: 44px; height: 44px; font-size: 22px; }
+  .pos-label { flex-wrap: wrap; gap: 10px; row-gap: 2px; }
+  .pos-num { font-size: 15px; }
+  .ex-sub { font-size: 13px; color: var(--tx-2); margin-top: 0; }
+  .ex-target { font-size: 11px; }
+  .vol-num { font-size: 18px; }
+  .vol-unit { font-size: 10px; }
 
-  /* 動作 header 收緊 */
-  .ex-head { padding: 10px 14px; }
-  .ex-title { font-size: 15px; }
-
-  /* 動作分頁 (superset) 放大 */
-  .lane-tab { font-size: 14px; padding: 9px 12px; }
-  .lane-tab .tag { font-size: 11px; }
-
-  /* 動作完成按鈕 */
-  .log-actions .btn-primary { padding: 11px; font-size: 14px; }
-
-  /* set list — 數字大、列收緊一點讓更多組看得到（3 欄: 編號 / 內容 / 刪除） */
-  .set-list { gap: 3px; }
-  .set-li { padding: 5px 10px; grid-template-columns: 26px 1fr 30px; gap: 9px; }
-  .set-li-num { width: 26px; height: 26px; font-size: 13px; border-radius: 6px; }
-  .set-li-body { gap: 7px; }
-  .set-li-body .num { font-size: 23px; }
-  .set-li-body .lbl { font-size: 13px; color: var(--tx-2); }
-  .set-li-body .x { font-size: 17px; margin: 0 5px; }
-  .trash { width: 30px; height: 30px; font-size: 13px; }
-  /* empty-li 要重設回單欄：mobile .set-li 的 3 欄 grid 排在更後面會蓋掉 base .empty-li */
-  .empty-li { grid-template-columns: 1fr; padding: 10px 12px; font-size: 13px; }
+  /* 動作分頁 (superset) */
+  .lane-tab { font-size: 13px; padding: 8px 11px; }
+  .lane-tab .tag { font-size: 10px; }
 
   /* 完成訓練按鈕收緊，把高度讓給清單 */
-  .log-actions .btn-primary { padding: 9px; font-size: 14px; }
+  .log-actions .btn-primary { padding: 10px; font-size: 14px; }
 
-  /* tiles：目前輸入的重量/次數 — 數字大、高度收一點 */
-  .keypad-section { gap: 6px; margin-top: 2px; }
-  .tile { height: 46px; padding: 2px 8px; }
-  .tile-val { font-size: 28px; }
-  .tile-unit { font-size: 12px; margin-top: 1px; color: var(--tx-2); }
-  .tiles { gap: 7px; }
+  /* set list — 改成緊湊雙欄 (寬螢幕手機 ≥~410px 兩欄、窄的自動退回單欄)，
+     一屏可見組數 2 列 → 8+ 組 */
+  .set-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 5px;
+  }
+  .set-li { padding: 4px 7px; grid-template-columns: 21px 1fr 26px; gap: 6px; }
+  .set-li-num { width: 21px; height: 21px; font-size: 11px; border-radius: 6px; }
+  .set-li-body { gap: 4px; }
+  .set-li-body .num { font-size: 16px; }
+  .set-li-body .lbl { font-size: 9.5px; color: var(--tx-3); }
+  /* 最後的 "reps" 字尾隱藏 — 雙欄時塞不下，「kg × 次數」語意已足夠 */
+  .set-li-body .lbl:last-child { display: none; }
+  .set-li-body .x { font-size: 12px; margin: 0 2px; }
+  .trash { width: 26px; height: 26px; font-size: 12px; }
+  /* empty-li 重設回單欄並橫跨整個 grid */
+  .empty-li { grid-column: 1 / -1; grid-template-columns: 1fr; padding: 10px 12px; font-size: 12.5px; }
 
-  /* 鍵盤：按鍵變矮、padding 收掉，數字放到最大、填滿按鍵更好讀好按 */
-  .key { height: 42px; font-size: 32px; font-weight: 600; }
-  .key.fn { font-size: 24px; }
-  .key.dot { font-size: 34px; }
-  .key.zero { font-size: 32px; }
-  .key.confirm { font-size: 28px; }
-  .key.cancel { font-size: 17px; }
+  /* tiles：目前輸入的重量/次數 */
+  .keypad-section { gap: 5px; margin-top: 0; }
+  .tile { height: 44px; padding: 2px 8px; }
+  .tile-val { font-size: 21px; }
+  .tile-unit { font-size: 9.5px; margin-top: 1px; }
+  .tiles { gap: 6px; }
+
+  /* 鍵盤：高度收斂，數字維持好讀但不搶版面 */
+  .key { height: 40px; font-size: 21px; font-weight: 500; }
+  .key.fn { font-size: 16px; }
+  .key.dot { font-size: 24px; }
+  .key.zero { font-size: 21px; }
+  .key.confirm { font-size: 20px; }
+  .key.cancel { font-size: 14px; }
   .keypad { gap: 5px; }
 }
 </style>
