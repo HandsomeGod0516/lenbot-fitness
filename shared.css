@@ -1,0 +1,95 @@
+/* fitness 子專案共用的小型 utility class，被 2+ 個 tab/modal 元件使用，
+ * 所以不能放在任何單一元件的 <style scoped> 裡 (scoped 只在該元件內生效)。
+ * 只 import 一次 (App.vue) 即可全域生效。
+ *
+ * .btn-primary / .btn-ghost / .alert 這幾個更基礎的 class 是 portal-main
+ * (assets/css/main.css) 提供的設計系統 token，這裡只補這個子專案自己用到、
+ * 但 main.css 沒有的小 utility。 */
+
+.page { display: flex; flex-direction: column; gap: 16px; }
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.head h2 { font-size: 24px; font-weight: 500; margin-top: 6px; letter-spacing: -0.01em; }
+
+.kicker { font-size: 10.5px; letter-spacing: .26em; color: var(--tx-3); margin: 0; font-weight: 500; }
+
+.muted { color: var(--tx-2); font-size: 13.5px; }
+.muted.small { font-size: 12px; }
+
+.empty {
+  text-align: center; padding: 60px 24px;
+  background: var(--bg-tile);
+  border: 1px dashed var(--line-2);
+  border-radius: var(--r-md);
+  color: var(--tx-3);
+}
+
+.field span {
+  display: block; font-size: 10.5px; color: var(--tx-3);
+  letter-spacing: .14em; margin-bottom: 6px;
+}
+
+.ico {
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  color: var(--tx-3);
+  font-size: 14px;
+  background: transparent;
+  border: 1px solid var(--line-2);
+  cursor: pointer;
+  transition: color .12s, background .12s;
+}
+.ico:hover:not(:disabled) { color: var(--danger); background: rgba(255,77,79,.08); }
+.ico:disabled { opacity: .35; cursor: not-allowed; }
+
+.overlay {
+  position: fixed; inset: 0; z-index: 60;
+  display: grid; place-items: center;
+  background: rgba(0,0,0,.65);
+  backdrop-filter: blur(6px);
+  padding: 24px;
+}
+
+.btn-primary.lg { padding: 13px 24px; font-size: 13.5px; align-self: flex-start; }
+.btn-ghost.small { padding: 4px 10px; font-size: 11.5px; }
+.btn-ghost.tiny { padding: 4px 8px; font-size: 10.5px; }
+.btn-ghost.danger:hover { color: var(--danger); border-color: rgba(255,77,79,.35); }
+
+/* 下拉篩選欄位：每個欄位包一層 label */
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 150px;
+  min-width: 130px;
+}
+.filter-label {
+  font-size: 10px;
+  letter-spacing: .14em;
+  color: var(--tx-3);
+  text-transform: uppercase;
+}
+.ex-select {
+  background: var(--bg-input);
+  border: 1px solid var(--line-2);
+  color: var(--tx-1);
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  flex: 1;
+  min-width: 130px;
+  cursor: pointer;
+  font-family: inherit;
+  width: 100%;
+}
+.ex-select:focus { border-color: var(--tx-2); outline: none; }
+.ex-select:disabled { opacity: .5; cursor: not-allowed; }
+@media (min-width: 768px) {
+  .filter-field { flex: 0 0 auto; min-width: 150px; }
+  .ex-select { min-width: 200px; }
+}
