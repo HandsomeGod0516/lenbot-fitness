@@ -2,7 +2,7 @@
 import { ref, onMounted } from 'vue'
 import type { FeedRow } from '../types'
 import { loading, errorMsg } from '../store'
-import { relTime, fmtTime } from '../utils'
+import { colorFor, relTime, fmtTime } from '../utils'
 
 const feed = ref<FeedRow[]>([])
 
@@ -39,7 +39,15 @@ onMounted(loadFeed)
     <ul v-else class="feed-list">
       <li v-for="f in feed" :key="f.id" class="feed-card">
         <div class="feed-head">
-          <div class="feed-avatar">{{ (f.display_name || f.username).slice(0, 1).toUpperCase() }}</div>
+          <div
+            class="feed-avatar"
+            :style="{
+              borderColor: colorFor(f.display_name || f.username),
+              color: colorFor(f.display_name || f.username),
+            }"
+          >
+            {{ (f.display_name || f.username).slice(0, 1).toUpperCase() }}
+          </div>
           <div class="feed-meta">
             <p class="feed-user">{{ f.display_name || f.username }}</p>
             <p class="feed-time">{{ relTime(f.completed_at) }} · {{ fmtTime(f.completed_at) }}</p>
@@ -73,7 +81,8 @@ onMounted(loadFeed)
 .feed-avatar {
   width: 36px; height: 36px;
   border-radius: 999px;
-  background: linear-gradient(135deg, hsl(220, 50%, 50%), hsl(280, 50%, 50%));
+  background: var(--bg-input);
+  border: 1.5px solid var(--line-3);
   display: grid; place-items: center;
   color: var(--tx-1);
   font-weight: 600;

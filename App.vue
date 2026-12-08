@@ -1,11 +1,19 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, watch } from 'vue'
 import './shared.css'
-import { tab, errorMsg, okMsg, fetchMe, loadMenus, loadExerciseNames, hasInProgressLog } from './store'
+import { tab, errorMsg, okMsg, inProgress, fetchMe, loadMenus, loadExerciseNames, hasInProgressLog } from './store'
 import MenusTab from './components/MenusTab.vue'
 import LogTab from './components/LogTab.vue'
 import StatsTab from './components/StatsTab.vue'
 import FeedTab from './components/FeedTab.vue'
+
+let okTimer: ReturnType<typeof setTimeout> | null = null
+watch(okMsg, (v) => {
+  if (okTimer) { clearTimeout(okTimer); okTimer = null }
+  if (v) {
+    okTimer = setTimeout(() => { okMsg.value = '' }, 3200)
+  }
+})
 
 onMounted(async () => {
   await fetchMe()
@@ -23,6 +31,7 @@ onMounted(async () => {
       </button>
       <button :class="['tab', { active: tab === 'log' }]" @click="tab = 'log'">
         <span class="tab-glyph">✎</span> 紀錄
+        <span v-if="inProgress" class="live-dot" title="訓練進行中" />
       </button>
       <button :class="['tab', { active: tab === 'stats' }]" @click="tab = 'stats'">
         <span class="tab-glyph">📈</span> 大家的成長
@@ -32,8 +41,14 @@ onMounted(async () => {
       </button>
     </nav>
 
-    <p v-if="errorMsg" class="alert">{{ errorMsg }}</p>
-    <p v-if="okMsg" class="ok">{{ okMsg }}</p>
+    <div v-if="errorMsg" class="alert toast-bar" role="alert" @click="errorMsg = ''" title="點擊關閉">
+      <span>{{ errorMsg }}</span>
+      <span class="toast-x">×</span>
+    </div>
+    <div v-if="okMsg" class="ok toast-bar" role="status" @click="okMsg = ''" title="點擊關閉">
+      <span>{{ okMsg }}</span>
+      <span class="toast-x">×</span>
+    </div>
 
     <MenusTab v-if="tab === 'menus'" />
     <LogTab v-if="tab === 'log'" />
@@ -64,10 +79,30 @@ onMounted(async () => {
 .tab:hover { background: var(--hover-bg); color: var(--tx-1); }
 .tab.active { background: var(--tx-1); color: #000; border-color: var(--tx-1); }
 .tab-glyph { font-size: 14px; }
+.live-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 0 rgba(0, 209, 138, .55);
+  animation: live-pulse 2s infinite;
+}
+.tab.active .live-dot { background: #00a86b; }
+@keyframes live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(0, 209, 138, .55); }
+  70% { box-shadow: 0 0 0 6px rgba(0, 209, 138, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(0, 209, 138, 0); }
+}
 @media (max-width: 767px) {
   .tab { padding: 7px 12px; font-size: 11.5px; gap: 6px; }
   .tab-glyph { font-size: 13px; }
 }
+
+.toast-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  cursor: pointer;
+}
+.toast-x { opacity: .6; font-size: 16px; line-height: 1; flex-shrink: 0; }
+.toast-bar:hover .toast-x { opacity: 1; }
 
 .ok {
   background: rgba(0, 209, 138, .10);

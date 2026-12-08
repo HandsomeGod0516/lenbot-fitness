@@ -96,7 +96,8 @@ async function removeSet(s: LogSetRow) {
 </script>
 
 <template>
-  <table v-if="logs.length" class="logs-table">
+  <div v-if="logs.length" class="logs-table-wrap">
+  <table class="logs-table">
     <thead>
       <tr><th /><th>時間</th><th>菜單</th><th>組數</th><th>備註</th></tr>
     </thead>
@@ -143,18 +144,25 @@ async function removeSet(s: LogSetRow) {
       </template>
     </tbody>
   </table>
+  </div>
   <p v-else class="muted">尚無紀錄</p>
 </template>
 
 <style scoped>
-.logs-table {
-  width: 100%; border-collapse: collapse;
-  background: var(--bg-tile);
+.logs-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-top: 16px;
   border: 1px solid var(--line-2);
   border-radius: var(--r-md);
-  overflow: hidden;
+  background: var(--bg-tile);
+}
+.logs-table {
+  width: 100%;
+  min-width: 460px;
+  border-collapse: collapse;
   font-size: 13px;
-  margin-top: 16px;
 }
 .logs-table th, .logs-table td { padding: 10px 14px; border-bottom: 1px solid var(--line-1); }
 .logs-table th {

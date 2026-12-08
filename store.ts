@@ -18,6 +18,7 @@ export const exerciseNames = ref<string[]>([])
 export const loading = ref(false)
 export const errorMsg = ref('')
 export const okMsg = ref('')
+export const inProgress = ref(false)
 
 export async function fetchMe() {
   try {
@@ -60,6 +61,7 @@ export async function hasInProgressLog(): Promise<boolean> {
     const r = await fetch('/api/fitness/in-progress', { credentials: 'include' })
     if (!r.ok) return false
     const d = await r.json()
-    return !!d.log
+    inProgress.value = !!d.log
+    return inProgress.value
   } catch { return false }
 }

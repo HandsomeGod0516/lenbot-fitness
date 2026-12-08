@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import type { MenuDetail, InProgressSet } from '../types'
-import { errorMsg, okMsg, tab } from '../store'
+import { errorMsg, okMsg, tab, inProgress } from '../store'
 import { todayYMD } from '../utils'
 
 // =========================================================================
@@ -20,6 +20,9 @@ const logNotes = ref('')                                // 整次訓練備註 (r
 
 // 正在編輯的已存 set (事後編輯用；null = 目前是新增模式)
 const editingSetId = ref<number | null>(null)
+const submitting = ref(false)
+const justApplied = ref(false)
+let appliedTimer: ReturnType<typeof setTimeout> | null = null
 
 // 完成訓練 modal
 const showFinishModal = ref(false)
@@ -37,6 +40,13 @@ const positions = computed(() => logMenuLoaded.value?.groups.map(g => g.position
 const currentPositionIdx = computed(() => positions.value.indexOf(currentPosition.value))
 const hasNextPosition = computed(() => currentPositionIdx.value >= 0 && currentPositionIdx.value < positions.value.length - 1)
 const hasPrevPosition = computed(() => currentPositionIdx.value > 0)
+const progressPct = computed(() => {
+  if (!positionsCount.value || currentPositionIdx.value < 0) return 0
+  return Math.round(((currentPositionIdx.value + 1) / positionsCount.value) * 100)
+})
+function setsCountFor(exerciseId: number): number {
+  return logSets.value.filter(s => s.exerciseId === exerciseId).length
+}
 
 const setsForCurrentLane = computed(() => {
   if (!currentLane.value) return []
@@ -60,9 +70,11 @@ async function resumeInProgress(): Promise<boolean> {
       logId.value = null
       logMenuLoaded.value = null
       logSets.value = []
+      inProgress.value = false
       return false
     }
     logId.value = d.log.id
+    inProgress.value = true
     currentPosition.value = d.log.current_position || 1
     logNotes.value = d.log.notes || ''
     logMenuLoaded.value = null
@@ -113,6 +125,9 @@ function applyLastSet() {
   inputW.value = peekInfo.value.weightKg != null ? String(peekInfo.value.weightKg) : ''
   inputR.value = peekInfo.value.reps != null ? String(peekInfo.value.reps) : ''
   replaceOnNextDigit.value = true
+  justApplied.value = true
+  if (appliedTimer) clearTimeout(appliedTimer)
+  appliedTimer = setTimeout(() => { justApplied.value = false }, 420)
 }
 
 function pressDigit(d: string) {
@@ -165,7 +180,7 @@ function cancelEditSet() {
 
 async function submitEditSet() {
   const id = editingSetId.value
-  if (!logId.value || id == null) return
+  if (!logId.value || id == null || submitting.value) return
   const w = inputW.value ? parseFloat(inputW.value) : null
   const r = inputR.value ? parseInt(inputR.value) : null
   if (w === null && r === null) {
@@ -173,6 +188,7 @@ async function submitEditSet() {
     return
   }
   errorMsg.value = ''
+  submitting.value = true
   try {
     const res = await fetch(`/api/fitness/logs/${logId.value}/sets/${id}`, {
       method: 'PUT',
@@ -185,9 +201,11 @@ async function submitEditSet() {
     if (idx !== -1) logSets.value[idx] = { ...logSets.value[idx], weightKg: w, reps: r }
     cancelEditSet()
   } catch (e: any) { errorMsg.value = e?.message || '更新失敗' }
+  finally { submitting.value = false }
 }
 
 async function pressConfirm() {
+  if (submitting.value) return
   if (editingSetId.value !== null) { await submitEditSet(); return }
   if (!logId.value || !currentLane.value) return
   const w = inputW.value ? parseFloat(inputW.value) : null
@@ -197,6 +215,7 @@ async function pressConfirm() {
     return
   }
   errorMsg.value = ''
+  submitting.value = true
   try {
     const res = await fetch(`/api/fitness/logs/${logId.value}/sets`, {
       method: 'POST',
@@ -225,6 +244,7 @@ async function pressConfirm() {
     replaceOnNextDigit.value = true
     scrollSetsToBottom()
   } catch (e: any) { errorMsg.value = e?.message || '存檔失敗' }
+  finally { submitting.value = false }
 }
 
 // ---- per-set delete ----
@@ -293,6 +313,7 @@ async function confirmFinish() {
     logId.value = null
     logMenuLoaded.value = null
     logSets.value = []
+    inProgress.value = false
     tab.value = 'stats'
   } catch (e: any) { errorMsg.value = e?.message || '完成失敗' }
 }
@@ -305,6 +326,7 @@ async function cancelLog() {
     logId.value = null
     logMenuLoaded.value = null
     logSets.value = []
+    inProgress.value = false
     okMsg.value = '✓ 已放棄並刪除這次訓練'
     tab.value = 'menus'
   } catch (e: any) { errorMsg.value = e?.message || '刪除失敗' }
@@ -406,11 +428,11 @@ onUnmounted(() => {
 
     <template v-else>
       <header class="pos-nav">
-        <button class="ico-btn" :disabled="!hasPrevPosition" @click="prevPosition">‹</button>
+        <button class="ico-btn" :disabled="!hasPrevPosition" @click="prevPosition" aria-label="上一個動作">‹</button>
         <div class="pos-label">
           <p class="ex-sub">
-            <span v-if="currentGroup.exercises.length == 1">{{ currentGroup.exercises[0].name }}</span>
-            <span v-if="setsForCurrentLane.length">{{ setsForCurrentLane.length }} 組</span>
+            <span v-if="currentGroup.exercises.length == 1" class="ex-title">{{ currentGroup.exercises[0].name }}</span>
+            <span v-if="setsForCurrentLane.length" class="ex-sets-pill">{{ setsForCurrentLane.length }} 組</span>
             <span v-if="currentLane?.target_sets || currentLane?.target_reps" class="ex-target">
               建議 {{ currentLane.target_sets || '?' }} × {{ currentLane.target_reps || '?' }}
             </span>
@@ -421,7 +443,10 @@ onUnmounted(() => {
             <span class="vol-unit">kg total</span>
           </p>
         </div>
-        <button class="ico-btn" :disabled="!hasNextPosition" @click="nextPosition">›</button>
+        <button class="ico-btn" :disabled="!hasNextPosition" @click="nextPosition" aria-label="下一個動作">›</button>
+        <div class="pos-progress" aria-hidden="true">
+          <span class="pos-progress-bar" :style="{ width: `${progressPct}%` }" />
+        </div>
       </header>
 
       <div v-if="currentGroup.exercises.length > 1" class="lane-tabs">
@@ -431,7 +456,8 @@ onUnmounted(() => {
           :class="['lane-tab', { active: activeLaneIdx === i }]"
           @click="selectLane(i)"
         >
-          {{ ex.name }}
+          <span class="lane-name">{{ ex.name }}</span>
+          <span v-if="setsCountFor(ex.id)" class="lane-count">{{ setsCountFor(ex.id) }}</span>
         </button>
       </div>
 
@@ -473,29 +499,29 @@ onUnmounted(() => {
                 title="完成訓練"
                 aria-label="完成訓練"
                 @click="openFinishModal"
-              >✓</button>
+              >✓ 結束</button>
             </div>
 
             <div class="tiles">
-              <button type="button" :class="['tile', { active: activeField === 'weight' }]" @click="setActiveField('weight')">
+              <button type="button" :class="['tile', { active: activeField === 'weight', flash: justApplied }]" @click="setActiveField('weight')">
                 <span class="tile-val">{{ inputW || '0' }}</span>
                 <span class="tile-unit">kg</span>
               </button>
 
               <button
                 type="button"
-                class="last-set"
+                :class="['last-set', { flash: justApplied }]"
                 :disabled="!peekInfo"
                 :title="peekInfo ? `點擊帶入上次第 ${peekTargetSetNumber} 組` : '沒有上次紀錄'"
                 @click="applyLastSet"
               >
-                <span class="last-lbl">上次</span>
+                <span class="last-lbl">上次<template v-if="peekInfo"> ↙</template></span>
                 <span class="last-val" :class="{ muted: !peekInfo }">
                   {{ peekInfo ? `${peekInfo.weightKg ?? '-'}×${peekInfo.reps ?? '-'}` : '—' }}
                 </span>
               </button>
 
-              <button type="button" :class="['tile', { active: activeField === 'reps' }]" @click="setActiveField('reps')">
+              <button type="button" :class="['tile', { active: activeField === 'reps', flash: justApplied }]" @click="setActiveField('reps')">
                 <span class="tile-val">{{ inputR || '0' }}</span>
                 <span class="tile-unit">reps</span>
               </button>
@@ -515,7 +541,7 @@ onUnmounted(() => {
               <button class="key" @click="pressDigit('1')">1</button>
               <button class="key" @click="pressDigit('2')">2</button>
               <button class="key" @click="pressDigit('3')">3</button>
-              <button :class="['key', 'confirm', { editing: editingSetId !== null }]" @click="pressConfirm">✓</button>
+              <button :class="['key', 'confirm', { editing: editingSetId !== null }]" :disabled="submitting" @click="pressConfirm">✓</button>
 
               <button class="key dot" @click="pressDot">.</button>
               <button class="key zero" @click="pressDigit('0')">0</button>
@@ -599,17 +625,32 @@ onUnmounted(() => {
 }
 
 .pos-nav {
+  position: relative;
+  overflow: hidden;
   display: grid;
   grid-template-columns: 34px 1fr 34px;
   align-items: center;
   gap: 10px;
-  padding: 6px 12px;
+  padding: 6px 12px 8px;
   background: var(--bg-tile);
   border: 1px solid var(--line-2);
   border-radius: var(--r-md);
 }
+.pos-progress {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 2px;
+  background: rgba(255,255,255,.06);
+}
+.pos-progress-bar {
+  display: block;
+  height: 100%;
+  background: var(--tx-1);
+  opacity: .55;
+  transition: width .22s ease;
+}
 @media (max-width: 767px) {
-  .pos-nav { padding: 7px 8px; gap: 8px; grid-template-columns: 44px 1fr 44px; }
+  .pos-nav { padding: 7px 8px 9px; gap: 8px; grid-template-columns: 44px 1fr 44px; }
 }
 .ico-btn {
   width: 30px; height: 30px;
@@ -632,9 +673,11 @@ onUnmounted(() => {
 .pos-num { font-size: 13px; font-weight: 600; font-family: 'JetBrains Mono', ui-monospace, monospace; }
 @media (max-width: 767px) { .pos-num { font-size: 15px; } }
 
-.ex-sub { font-size: 12px; color: var(--tx-3); margin-top: 4px; }
+.ex-sub { display: inline-flex; align-items: baseline; flex-wrap: wrap; justify-content: center; gap: 6px; font-size: 12px; color: var(--tx-3); margin-top: 4px; }
+.ex-title { color: var(--tx-1); font-weight: 500; }
+.ex-sets-pill { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: var(--tx-2); }
 @media (max-width: 767px) { .ex-sub { font-size: 13px; color: var(--tx-2); margin-top: 0; } }
-.ex-target { margin-left: 4px; }
+.ex-target { margin-left: 0; }
 @media (max-width: 767px) { .ex-target { font-size: 11px; } }
 
 .vol { display: flex; align-items: baseline; gap: 5px; margin: 0; }
@@ -643,10 +686,10 @@ onUnmounted(() => {
 @media (max-width: 767px) { .vol-num { font-size: 18px; } .vol-unit { font-size: 10px; } }
 
 /* lane tabs (superset) */
-.lane-tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px; background: var(--bg-tile); border: 1px solid var(--line-2); border-radius: var(--r-md); }
+.lane-tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 6px; background: var(--bg-tile); border: 1px solid var(--line-2); border-radius: var(--r-md); }
 .lane-tab {
   flex: 1; min-width: 0;
-  padding: 10px 12px;
+  padding: 9px 11px;
   background: transparent;
   color: var(--tx-2);
   border: 1px solid var(--line-2);
@@ -654,14 +697,25 @@ onUnmounted(() => {
   font-size: 12.5px;
   text-align: left;
   cursor: pointer;
-  display: flex; flex-direction: column; gap: 2px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
   transition: background .12s, border-color .12s, color .12s;
 }
+.lane-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane-count {
+  flex-shrink: 0;
+  min-width: 20px; height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-grid; place-items: center;
+  background: rgba(255,255,255,.08);
+  color: var(--tx-2);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px; font-weight: 600;
+}
+.lane-tab.active .lane-count { background: rgba(0,0,0,.16); color: #000; }
 .lane-tab:hover { background: rgba(255,255,255,.04); color: var(--tx-1); }
-.lane-tab.active { background: var(--tx-1); color: #000; border-color: var(--tx-1); }
-.lane-tab .tag { font-size: 9.5px; letter-spacing: .14em; opacity: .6; font-family: 'JetBrains Mono', ui-monospace, monospace; }
-.lane-tab.active .tag { opacity: .55; }
-@media (max-width: 767px) { .lane-tab { font-size: 13px; padding: 8px 11px; } .lane-tab .tag { font-size: 10px; } }
+.lane-tab.active { background: var(--tx-1); color: #000; border-color: var(--tx-1); font-weight: 500; }
+@media (max-width: 767px) { .lane-tab { font-size: 13px; padding: 8px 10px; } }
 
 /* 已紀錄 sets list */
 .set-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; }
@@ -737,23 +791,25 @@ onUnmounted(() => {
    或編輯提示列無關，位置不會跑掉。 */
 .log-actions { display: flex; justify-content: flex-end; }
 .finish-dot {
-  width: 30px; height: 30px;
-  display: grid; place-items: center;
-  background: var(--bg-tile);
-  border: 1px solid rgba(0, 209, 138, .35);
-  border-radius: 50%;
+  height: 28px;
+  padding: 0 11px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  background: rgba(0, 209, 138, .10);
+  border: 1px solid rgba(0, 209, 138, .38);
+  border-radius: 999px;
   color: var(--success);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
   cursor: pointer;
   transition: background .12s, transform .05s;
 }
-.finish-dot:hover { background: rgba(0, 209, 138, .10); }
-.finish-dot:active { transform: scale(.92); }
+.finish-dot:hover { background: rgba(0, 209, 138, .18); }
+.finish-dot:active { transform: scale(.94); }
 @media (max-width: 767px) {
   .keypad-section { position: relative; }
-  .log-actions { position: absolute; top: -40px; right: 0; z-index: 15; }
-  .finish-dot { width: 32px; height: 32px; font-size: 15px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+  .log-actions { position: absolute; top: -36px; right: 0; z-index: 15; }
+  .finish-dot { height: 28px; padding: 0 10px; font-size: 11.5px; box-shadow: 0 6px 18px rgba(0,0,0,.5); backdrop-filter: blur(6px); }
 }
 
 /* 數字鍵盤區 */
@@ -763,47 +819,50 @@ onUnmounted(() => {
 @media (max-width: 767px) { .tiles { gap: 6px; } }
 .tile {
   width: 100%;
-  height: 46px;
+  height: 48px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: var(--bg-tile);
   border: 2px solid var(--line-2);
   border-radius: var(--r-md);
   cursor: pointer;
   touch-action: manipulation;
-  transition: border-color .12s, background .12s;
+  transition: border-color .15s, background .15s;
   padding: 4px 8px;
 }
 .tile.active { border-color: var(--tx-1); background: rgba(255,255,255,.05); }
-@media (max-width: 767px) { .tile { height: 44px; padding: 2px 8px; } }
+.tile.flash { border-color: var(--success); background: rgba(0, 209, 138, .08); }
+@media (max-width: 767px) { .tile { height: 46px; padding: 2px 8px; } }
 .tile-val { font-size: 21px; font-weight: 500; color: var(--tx-1); font-family: 'JetBrains Mono', ui-monospace, monospace; line-height: 1; }
 .tile-unit { font-size: 9px; color: var(--tx-3); margin-top: 2px; letter-spacing: .14em; }
 @media (max-width: 767px) { .tile-val { font-size: 21px; } .tile-unit { font-size: 9.5px; margin-top: 1px; } }
 
-/* 上次紀錄：直接顯示在重量/次數中間的小 Button，點擊可自動帶入重量與次數 */
+/* 上次紀錄：直接顯示在重量/次數中間的快捷按鈕，點擊可自動帶入重量與次數 */
 .last-set {
-  min-width: 40px;
+  min-width: 72px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 1px;
-  padding: 2px 5px;
+  gap: 2px;
+  padding: 4px 9px;
   background: var(--bg-input);
-  border: 1px solid var(--line-2);
+  border: 1px solid rgba(255,255,255,.16);
   border-radius: var(--r-md);
   cursor: pointer;
   touch-action: manipulation;
-  transition: background .12s, border-color .12s, transform .05s;
+  transition: background .12s, border-color .15s, transform .05s;
 }
-.last-set:hover:not(:disabled) { background: rgba(255,255,255,.06); border-color: var(--tx-2); }
+.last-set:hover:not(:disabled) { background: rgba(255,255,255,.08); border-color: var(--tx-2); }
 .last-set:active:not(:disabled) { transform: scale(.94); }
-.last-set:disabled { cursor: default; }
-.last-lbl { font-size: 7.5px; letter-spacing: .08em; color: var(--tx-3); line-height: 1; white-space: nowrap; }
+.last-set.flash { border-color: var(--success); background: rgba(0, 209, 138, .12); }
+.last-set:disabled { cursor: default; border-color: var(--line-2); opacity: .65; }
+.last-lbl { font-size: 9px; letter-spacing: .06em; color: var(--tx-3); line-height: 1; white-space: nowrap; }
 .last-val {
-  font-size: 10px;
+  font-size: 12.5px;
+  font-weight: 500;
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  color: var(--tx-2);
-  line-height: 1.3;
+  color: var(--tx-1);
+  line-height: 1.25;
   white-space: nowrap;
 }
-.last-val.muted { color: var(--tx-3); }
+.last-val.muted { color: var(--tx-3); font-weight: 400; }
 
 .keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 @media (max-width: 767px) { .keypad { gap: 5px; } }
@@ -826,7 +885,8 @@ onUnmounted(() => {
 .key.dot { grid-column: span 1; font-size: 22px; }
 .key.zero { grid-column: span 2; font-size: 18px; }
 .key.confirm { background: var(--tx-1); color: #000; font-size: 18px; font-weight: 700; border-color: var(--tx-1); grid-row: span 1; }
-.key.confirm:hover { opacity: .9; }
+.key.confirm:hover:not(:disabled) { opacity: .9; }
+.key.confirm:disabled { opacity: .45; cursor: wait; }
 .key.confirm.editing { background: #fbbf24; border-color: #fbbf24; }
 .key.cancel { background: rgba(255,77,79,.08); color: var(--danger); border-color: rgba(255,77,79,.30); font-size: 13px; font-family: inherit; letter-spacing: .04em; }
 .key.cancel:hover { background: rgba(255,77,79,.16); }

@@ -33,8 +33,28 @@ const dateFrom = ref<string>('')
 const dateTo = ref<string>('')
 const selectedMetric = ref<MetricType>('max_weight')
 const selectedSort = ref<SortMode>('name')
+const mobileFiltersOpen = ref(false)
 
-function clearDateRange() { dateFrom.value = ''; dateTo.value = '' }
+const activeFilterCount = computed(() => {
+  let n = 0
+  if (selectedMenu.value !== '__ALL__') n++
+  if (selectedExercise.value !== '__ALL__') n++
+  if (selectedUser.value !== '__ALL__') n++
+  if (dateFrom.value || dateTo.value) n++
+  if (selectedMetric.value !== 'max_weight') n++
+  if (selectedSort.value !== 'name') n++
+  return n
+})
+
+function resetAllFilters() {
+  selectedMenu.value = '__ALL__'
+  selectedExercise.value = '__ALL__'
+  selectedUser.value = '__ALL__'
+  dateFrom.value = ''
+  dateTo.value = ''
+  selectedMetric.value = 'max_weight'
+  selectedSort.value = 'name'
+}
 
 // 菜單 → 該菜單包含的動作名稱 (用於過濾 charts)
 const menuExerciseNames = ref<Map<number, Set<string>>>(new Map())
@@ -211,7 +231,20 @@ const userHistoryGroups = computed<DetailGroup[]>(() => {
         <p class="kicker">DASHBOARD</p>
         <h2>大家的成長曲線</h2>
       </div>
-      <div class="head-actions">
+      <div class="mobile-filter-bar">
+        <button
+          type="button"
+          class="btn-ghost small filter-toggle"
+          @click="mobileFiltersOpen = !mobileFiltersOpen"
+        >
+          篩選與排序
+          <span v-if="activeFilterCount" class="filter-badge">{{ activeFilterCount }}</span>
+          <span>{{ mobileFiltersOpen ? '▴' : '▾' }}</span>
+        </button>
+        <button v-if="activeFilterCount" type="button" class="btn-ghost small" @click="resetAllFilters">× 重設</button>
+        <button type="button" class="btn-ghost small" @click="loadStats">↻</button>
+      </div>
+      <div :class="['head-actions', { open: mobileFiltersOpen }]">
         <label class="filter-field">
           <span class="filter-label">菜單</span>
           <select v-model="selectedMenu" class="ex-select" :disabled="!menus.length">
@@ -256,8 +289,8 @@ const userHistoryGroups = computed<DetailGroup[]>(() => {
             <option value="volume">最多資料點</option>
           </select>
         </label>
-        <button v-if="dateFrom || dateTo" class="btn-ghost small" @click="clearDateRange" title="清除日期區間">× 清除日期</button>
-        <button class="btn-ghost" @click="loadStats">↻ 重新載入</button>
+        <button v-if="activeFilterCount" class="btn-ghost small desktop-only" @click="resetAllFilters" title="重設所有篩選">× 重設</button>
+        <button class="btn-ghost desktop-only" @click="loadStats">↻ 重新載入</button>
       </div>
     </header>
 
@@ -368,7 +401,23 @@ const userHistoryGroups = computed<DetailGroup[]>(() => {
 @media (min-width: 768px) {
   .page { max-width: 1800px; }
 }
-.head-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; width: 100%; }
+.mobile-filter-bar { display: none; gap: 6px; align-items: center; }
+.filter-toggle { display: inline-flex; align-items: center; gap: 6px; }
+.filter-badge {
+  min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 999px;
+  background: var(--tx-1); color: #000;
+  font-size: 10.5px; font-weight: 700;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  display: inline-grid; place-items: center;
+}
+.head-actions { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; width: 100%; }
+@media (max-width: 767px) {
+  .mobile-filter-bar { display: flex; }
+  .desktop-only { display: none; }
+  .head-actions { display: none; padding-top: 4px; }
+  .head-actions.open { display: flex; }
+}
 .date-input {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   color-scheme: dark;

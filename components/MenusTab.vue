@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import type { MenuDetail, MenuSummary } from '../types'
-import { menus, me, loading, errorMsg, okMsg, tab, canManage, loadMenus } from '../store'
+import { menus, me, loading, errorMsg, okMsg, tab, inProgress, canManage, loadMenus } from '../store'
 import { fmtTime } from '../utils'
 import MenuBuilderModal from './MenuBuilderModal.vue'
 
 const menuDetail = ref<MenuDetail | null>(null)
 
-async function openMenu(id: number) {
+async function openMenu(id: number, forceReload = false) {
+  if (!forceReload && menuDetail.value?.menu.id === id) {
+    menuDetail.value = null
+    return
+  }
   errorMsg.value = ''
   loading.value = true
   try {
@@ -46,6 +50,7 @@ async function startLog(menuId: number) {
     })
     if (!r.ok) throw new Error(`HTTP ${r.status}`)
     const d = await r.json()
+    inProgress.value = true
     if (d.resumed) okMsg.value = '已接續未完成的訓練 (請先完成或新開另一筆)'
     tab.value = 'log'
   } catch (e: any) { errorMsg.value = e?.message || '開始失敗' }
@@ -81,7 +86,7 @@ function openEditMenu(m: MenuSummary) { builderTargetMenu.value = m; builderOpen
 async function onBuilderSaved(editedId: number | null) {
   builderOpen.value = false
   await loadMenus()
-  if (editedId && menuDetail.value?.menu.id === editedId) await openMenu(editedId)
+  if (editedId && menuDetail.value?.menu.id === editedId) await openMenu(editedId, true)
 }
 </script>
 
@@ -121,7 +126,7 @@ async function onBuilderSaved(editedId: number | null) {
     <div v-else-if="!filteredMenus.length" class="empty">找不到符合條件的菜單，試著放寬搜尋。</div>
 
     <div v-else class="menu-list">
-      <article v-for="m in filteredMenus" :key="m.id" class="menu-card">
+      <article v-for="m in filteredMenus" :key="m.id" :class="['menu-card', { expanded: menuDetail?.menu.id === m.id }]">
         <div class="menu-head">
           <div>
             <h3>{{ m.name }}</h3>
@@ -129,7 +134,9 @@ async function onBuilderSaved(editedId: number | null) {
             <p class="meta">建立者 {{ m.created_by_username }} · {{ m.exercise_count }} 個動作 · {{ fmtTime(m.created_at) }}</p>
           </div>
           <div class="menu-actions">
-            <button class="btn-ghost" @click="openMenu(m.id)">查看</button>
+            <button class="btn-ghost" @click="openMenu(m.id)">
+              {{ menuDetail?.menu.id === m.id ? '收合 ▴' : '查看 ▾' }}
+            </button>
             <button class="btn-primary" @click="startLog(m.id)">▶ 開始紀錄</button>
             <button v-if="canManage(m)" class="btn-ghost small" @click="openEditMenu(m)">編輯</button>
             <button v-if="canManage(m)" class="btn-ghost danger small" @click="deleteMenu(m.id, m.name)">刪除</button>
@@ -177,7 +184,10 @@ async function onBuilderSaved(editedId: number | null) {
   border: 1px solid var(--line-2);
   border-radius: var(--r-md);
   padding: 18px 22px;
+  transition: border-color .15s;
 }
+.menu-card:hover { border-color: var(--line-3); }
+.menu-card.expanded { border-color: var(--tx-3); }
 .menu-head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .menu-head h3 { font-size: 17px; font-weight: 500; margin-bottom: 4px; }
 .menu-head .meta { font-size: 11.5px; color: var(--tx-3); margin-top: 8px; letter-spacing: .04em; }
