@@ -492,7 +492,7 @@ onUnmounted(() => {
           </div>
 
           <div class="keypad-section">
-            <div class="log-actions">
+            <div v-if="editingSetId === null" class="log-actions">
               <button
                 type="button"
                 class="finish-dot"
