@@ -102,11 +102,17 @@ function setActiveField(f: 'weight' | 'reps') {
 }
 function selectLane(idx: number) {
   activeLaneIdx.value = idx
+  editingSetId.value = null
   activeField.value = 'weight'
-  inputW.value = ''
-  inputR.value = ''
-  replaceOnNextDigit.value = false
-  cancelEditSet()
+  // 切換動作不清空目前顯示的重量與次數，但下一次按數字時自動清空該欄位再輸入
+  replaceOnNextDigit.value = true
+}
+
+function applyLastSet() {
+  if (!peekInfo.value) return
+  inputW.value = peekInfo.value.weightKg != null ? String(peekInfo.value.weightKg) : ''
+  inputR.value = peekInfo.value.reps != null ? String(peekInfo.value.reps) : ''
+  replaceOnNextDigit.value = true
 }
 
 function pressDigit(d: string) {
@@ -479,7 +485,9 @@ onUnmounted(() => {
               <button
                 type="button"
                 class="last-set"
-                :title="peekInfo ? `上次第 ${peekTargetSetNumber} 組` : '沒有上次紀錄'"
+                :disabled="!peekInfo"
+                :title="peekInfo ? `點擊帶入上次第 ${peekTargetSetNumber} 組` : '沒有上次紀錄'"
+                @click="applyLastSet"
               >
                 <span class="last-lbl">上次</span>
                 <span class="last-val" :class="{ muted: !peekInfo }">
@@ -771,7 +779,7 @@ onUnmounted(() => {
 .tile-unit { font-size: 9px; color: var(--tx-3); margin-top: 2px; letter-spacing: .14em; }
 @media (max-width: 767px) { .tile-val { font-size: 21px; } .tile-unit { font-size: 9.5px; margin-top: 1px; } }
 
-/* 上次紀錄：直接顯示在重量/次數中間的小Button，不用按住才看得到 */
+/* 上次紀錄：直接顯示在重量/次數中間的小 Button，點擊可自動帶入重量與次數 */
 .last-set {
   min-width: 40px;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -780,8 +788,13 @@ onUnmounted(() => {
   background: var(--bg-input);
   border: 1px solid var(--line-2);
   border-radius: var(--r-md);
-  cursor: default;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background .12s, border-color .12s, transform .05s;
 }
+.last-set:hover:not(:disabled) { background: rgba(255,255,255,.06); border-color: var(--tx-2); }
+.last-set:active:not(:disabled) { transform: scale(.94); }
+.last-set:disabled { cursor: default; }
 .last-lbl { font-size: 7.5px; letter-spacing: .08em; color: var(--tx-3); line-height: 1; white-space: nowrap; }
 .last-val {
   font-size: 10px;
