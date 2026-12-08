@@ -343,9 +343,6 @@ const peekInfo = computed<LastSet | null>(() => {
   if (!arr) return null
   return arr.find(s => s.setNumber === peekTargetSetNumber.value) || null
 })
-const showPeek = ref(false)
-function startPeek() { showPeek.value = true }
-function stopPeek() { showPeek.value = false }
 
 // =========================================================================
 // 鍵盤操作 — 這個 tab 掛載期間生效
@@ -428,7 +425,6 @@ onUnmounted(() => {
           :class="['lane-tab', { active: activeLaneIdx === i }]"
           @click="selectLane(i)"
         >
-          <span class="tag">{{ currentGroup.position }}.{{ ex.slot }}</span>
           {{ ex.name }}
         </button>
       </div>
@@ -463,32 +459,34 @@ onUnmounted(() => {
             <button class="btn-ghost tiny" @click="cancelEditSet">取消編輯</button>
           </div>
 
-          <div class="log-actions">
-            <button class="btn-primary" @click="openFinishModal">✓ 完成訓練</button>
-          </div>
-
           <div class="keypad-section">
+            <div class="log-actions">
+              <button
+                type="button"
+                class="finish-dot"
+                title="完成訓練"
+                aria-label="完成訓練"
+                @click="openFinishModal"
+              >✓</button>
+            </div>
+
             <div class="tiles">
-              <div class="tile-wrap">
-                <button type="button" :class="['tile', { active: activeField === 'weight' }]" @click="setActiveField('weight')">
-                  <span class="tile-val">{{ inputW || '0' }}</span>
-                  <span class="tile-unit">kg</span>
-                </button>
-                <button
-                  type="button"
-                  class="peek-btn"
-                  title="按住看上次同組數重量"
-                  aria-label="按住看上次同組數重量"
-                  @pointerdown.prevent="startPeek"
-                  @pointerup="stopPeek"
-                  @pointerleave="stopPeek"
-                  @pointercancel="stopPeek"
-                >🕘</button>
-                <div v-if="showPeek" class="peek-pop">
-                  <template v-if="peekInfo">上次第 {{ peekTargetSetNumber }} 組：{{ peekInfo.weightKg ?? '-' }} kg × {{ peekInfo.reps ?? '-' }}</template>
-                  <template v-else>沒有上次紀錄</template>
-                </div>
-              </div>
+              <button type="button" :class="['tile', { active: activeField === 'weight' }]" @click="setActiveField('weight')">
+                <span class="tile-val">{{ inputW || '0' }}</span>
+                <span class="tile-unit">kg</span>
+              </button>
+
+              <button
+                type="button"
+                class="last-set"
+                :title="peekInfo ? `上次第 ${peekTargetSetNumber} 組` : '沒有上次紀錄'"
+              >
+                <span class="last-lbl">上次</span>
+                <span class="last-val" :class="{ muted: !peekInfo }">
+                  {{ peekInfo ? `${peekInfo.weightKg ?? '-'}×${peekInfo.reps ?? '-'}` : '—' }}
+                </span>
+              </button>
+
               <button type="button" :class="['tile', { active: activeField === 'reps' }]" @click="setActiveField('reps')">
                 <span class="tile-val">{{ inputR || '0' }}</span>
                 <span class="tile-unit">reps</span>
@@ -584,7 +582,7 @@ onUnmounted(() => {
 .log-right { display: flex; flex-direction: column; gap: 14px; }
 @media (max-width: 767px) {
   .log-body { flex: 1; min-height: 0; gap: 8px; }
-  .log-left { flex: 1; min-height: 0; overflow-y: auto; }
+  .log-left { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .log-right { flex: 0 0 auto; gap: 8px; }
 }
 @media (min-width: 768px) {
@@ -660,7 +658,7 @@ onUnmounted(() => {
 /* 已紀錄 sets list */
 .set-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 3px; }
 @media (max-width: 767px) {
-  .set-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 5px; }
+  .set-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
 }
 .set-li {
   display: grid;
@@ -725,17 +723,36 @@ onUnmounted(() => {
   color: var(--tx-1);
 }
 
-/* 完成 / 放棄 */
-.log-actions { display: flex; gap: 8px; align-items: center; }
-.log-actions .btn-primary { flex: 1; padding: 12px; }
-@media (max-width: 767px) { .log-actions .btn-primary { padding: 10px; font-size: 14px; } }
+/* 完成訓練：縮成一個小圓點，避免跟下面鍵盤太近、手滑誤觸。
+   手機版懸浮在 tiles (重量/次數) 正上方、靠右，貼近鍵盤區但不佔版面空間，
+   捲動時也不會被內容推走。定位錨點是 .keypad-section，跟有沒有 lane-tabs
+   或編輯提示列無關，位置不會跑掉。 */
+.log-actions { display: flex; justify-content: flex-end; }
+.finish-dot {
+  width: 30px; height: 30px;
+  display: grid; place-items: center;
+  background: var(--bg-tile);
+  border: 1px solid rgba(0, 209, 138, .35);
+  border-radius: 50%;
+  color: var(--success);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .12s, transform .05s;
+}
+.finish-dot:hover { background: rgba(0, 209, 138, .10); }
+.finish-dot:active { transform: scale(.92); }
+@media (max-width: 767px) {
+  .keypad-section { position: relative; }
+  .log-actions { position: absolute; top: -40px; right: 0; z-index: 15; }
+  .finish-dot { width: 32px; height: 32px; font-size: 15px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+}
 
 /* 數字鍵盤區 */
 .keypad-section { margin-top: 4px; display: flex; flex-direction: column; gap: 6px; }
 @media (max-width: 767px) { .keypad-section { gap: 5px; margin-top: 0; } }
-.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tiles { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; }
 @media (max-width: 767px) { .tiles { gap: 6px; } }
-.tile-wrap { position: relative; }
 .tile {
   width: 100%;
   height: 46px;
@@ -754,39 +771,26 @@ onUnmounted(() => {
 .tile-unit { font-size: 9px; color: var(--tx-3); margin-top: 2px; letter-spacing: .14em; }
 @media (max-width: 767px) { .tile-val { font-size: 21px; } .tile-unit { font-size: 9.5px; margin-top: 1px; } }
 
-/* 按住看上次重量：疊在重量 tile 右上角，不占用平常版面 */
-.peek-btn {
-  position: absolute;
-  top: 3px; right: 3px;
-  width: 20px; height: 20px;
-  display: grid; place-items: center;
-  font-size: 11px;
-  line-height: 1;
-  color: var(--tx-3);
+/* 上次紀錄：直接顯示在重量/次數中間的小Button，不用按住才看得到 */
+.last-set {
+  min-width: 40px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1px;
+  padding: 2px 5px;
   background: var(--bg-input);
   border: 1px solid var(--line-2);
-  border-radius: 999px;
-  cursor: pointer;
-  touch-action: none;
-  -webkit-touch-callout: none;
-  user-select: none;
+  border-radius: var(--r-md);
+  cursor: default;
 }
-.peek-btn:active { color: var(--tx-1); border-color: var(--tx-1); }
-.peek-pop {
-  position: absolute;
-  top: -8px; right: 0;
-  transform: translateY(-100%);
+.last-lbl { font-size: 7.5px; letter-spacing: .08em; color: var(--tx-3); line-height: 1; white-space: nowrap; }
+.last-val {
+  font-size: 10px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  color: var(--tx-2);
+  line-height: 1.3;
   white-space: nowrap;
-  background: var(--bg-elev);
-  border: 1px solid var(--line-3);
-  border-radius: var(--r-sm);
-  padding: 6px 10px;
-  font-size: 11.5px;
-  color: var(--tx-1);
-  box-shadow: 0 4px 14px rgba(0,0,0,.4);
-  z-index: 5;
-  pointer-events: none;
 }
+.last-val.muted { color: var(--tx-3); }
 
 .keypad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 @media (max-width: 767px) { .keypad { gap: 5px; } }

@@ -6,7 +6,20 @@
  * (assets/css/main.css) 提供的設計系統 token，這裡只補這個子專案自己用到、
  * 但 main.css 沒有的小 utility。 */
 
-.page { display: flex; flex-direction: column; gap: 16px; }
+/* ⚠ 這裡的 .page 一定要用 :where(.fit) 圈住範圍。
+   這個檔案是全域 CSS，而 portal-main 每一頁的根元素也叫 class="page"。
+   App.vue 是被 portal-main 用 defineAsyncComponent 懶載入的，所以只要進過一次
+   健身紀錄，這段樣式就會永久留在 document 裡 (SPA 導覽不會移除)，害 portal
+   首頁的專案磁磚也跟著被縮成 1400px 置中。
+   :where() 的權重是 0，所以只限定範圍、不改變 specificity —— 元件端的 scoped
+   覆寫 (StatsTab 的 max-width: 1800px) 行為完全不變。 */
+:where(.fit) .page { display: flex; flex-direction: column; gap: 16px; }
+/* portal 現在讓 fitness 吃滿寬螢幕 (container-full)，但清單/表單類的分頁內容
+   本身不該無限拉寬 (卡片左右兩端會拉得很開)，這裡收回一個看起來舒服的寬度。
+   大家的成長 (StatsTab) 圖表反而希望寬一點，在自己的 scoped style 覆寫。 */
+@media (min-width: 768px) {
+  :where(.fit) .page { max-width: 1400px; margin: 0 auto; width: 100%; }
+}
 .head {
   display: flex;
   justify-content: space-between;

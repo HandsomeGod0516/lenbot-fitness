@@ -363,6 +363,11 @@ const userHistoryGroups = computed<DetailGroup[]>(() => {
 </template>
 
 <style scoped>
+/* 圖表要比其他分頁 (菜單/紀錄/留言板) 寬一點才不會留白，蓋掉 shared.css
+   .page 預設的 1400px 上限。 */
+@media (min-width: 768px) {
+  .page { max-width: 1800px; }
+}
 .head-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; width: 100%; }
 .date-input {
   font-family: 'JetBrains Mono', ui-monospace, monospace;

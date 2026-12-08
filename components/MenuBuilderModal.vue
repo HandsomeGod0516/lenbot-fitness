@@ -156,12 +156,12 @@ async function saveMenu() {
                 type="text"
                 list="exercise-name-options"
                 placeholder="動作名稱 * (可搜尋過往動作)"
-                class="grow"
+                class="grow field-name"
               />
-              <input v-model="item.ex.target_sets" type="number" placeholder="組" class="num-input" />
-              <input v-model="item.ex.target_reps" type="number" placeholder="次" class="num-input" />
-              <input v-model="item.ex.notes" type="text" placeholder="備註" class="grow" />
-              <button class="ico" @click="removeExercise(item.idx)" :disabled="draft.exercises.length <= 1">×</button>
+              <input v-model="item.ex.target_sets" type="number" placeholder="組" class="num-input field-sets" />
+              <input v-model="item.ex.target_reps" type="number" placeholder="次" class="num-input field-reps" />
+              <input v-model="item.ex.notes" type="text" placeholder="備註" class="grow field-notes" />
+              <button class="ico field-del" @click="removeExercise(item.idx)" :disabled="draft.exercises.length <= 1">×</button>
             </div>
             <button class="btn-ghost tiny" @click="addSlot(g.position)">+ 加超組合到此 group</button>
           </div>
@@ -186,7 +186,7 @@ async function saveMenu() {
 .builder {
   width: 100%;
   max-width: 720px;
-  max-height: 90vh;
+  max-height: 90dvh;
   background: var(--bg-elev);
   border: 1px solid var(--line-2);
   border-radius: var(--r-md);
@@ -203,6 +203,11 @@ async function saveMenu() {
   padding: 20px 22px;
   display: flex; flex-direction: column; gap: 16px;
   overflow-y: auto;
+}
+@media (max-width: 767px) {
+  .builder-head { padding: 12px 14px; }
+  .builder-body { padding: 14px; gap: 12px; }
+  .builder-foot { padding: 12px 14px; }
 }
 .builder-body .field input,
 .builder-body .field textarea {
@@ -252,6 +257,24 @@ async function saveMenu() {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 11.5px; color: var(--tx-3);
   text-align: center;
+}
+/* 手機版：原本 6 欄硬擠一排會被 .builder 的 overflow:hidden 切掉 (備註欄、
+   刪除按鈕根本點不到)，改成 3 排 grid-template-areas，欄位都留得下、也夠寬。 */
+@media (max-width: 767px) {
+  .builder-ex {
+    grid-template-columns: 34px 1fr 1fr 34px;
+    grid-template-areas:
+      "tag   name  name  del"
+      "sets  sets  reps  reps"
+      "notes notes notes notes";
+    row-gap: 6px;
+  }
+  .ex-tag { grid-area: tag; }
+  .field-name { grid-area: name; }
+  .field-sets { grid-area: sets; }
+  .field-reps { grid-area: reps; }
+  .field-notes { grid-area: notes; }
+  .field-del { grid-area: del; justify-self: end; }
 }
 .builder-foot {
   display: flex; justify-content: flex-end; gap: 10px;
